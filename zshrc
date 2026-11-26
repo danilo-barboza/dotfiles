@@ -15,6 +15,9 @@ plugins=(git fasd brew zsh-syntax-highlighting)
 source $ZSH/oh-my-zsh.sh
 source $DOTFILES/aliases.zsh
 
+eval "$(zoxide init zsh)"
+
 test -e "${HOME}/.iterm2_shell_integration.zsh" && source "${HOME}/.iterm2_shell_integration.zsh"
 
 [ -f ~/.fzf.zsh ] && source ~/.fzf.zsh
+export PATH="$HOME/.local/bin:$PATH"

@@ -14,9 +14,6 @@ alias gcm='git commit -m'
 #github
 alias cpr='hub pull-request'
 
-#fasd
-alias z='fasd_cd -d'
-
 #k8s
 alias k='kubectl'
 alias kctx='kubectx'
