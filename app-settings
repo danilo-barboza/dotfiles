@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+#
+# App settings: Rectangle, Ghostty. Works before or after the apps are installed.
+# Safe to run repeatedly.
+
+set -o errexit
+set -o nounset
+
+readonly dir=~/dotfiles
+readonly bkp_dir=~/dotfiles_old
+
+### Rectangle ################################################################
+echo "Configuring Rectangle..."
+rectangle_was_running=false
+if pgrep -xq Rectangle; then
+  rectangle_was_running=true
+  osascript -e 'quit app "Rectangle"'  # otherwise it overwrites these settings when it quits
+  while pgrep -xq Rectangle; do sleep 0.2; done
+fi
+
+readonly CTRL_OPT=786432
+defaults write com.knollsoft.Rectangle alternateDefaultShortcuts -bool true
+defaults write com.knollsoft.Rectangle allowAnyShortcut -bool true
+defaults write com.knollsoft.Rectangle launchOnLogin -bool true
+defaults write com.knollsoft.Rectangle subsequentExecutionMode -int 1
+defaults write com.knollsoft.Rectangle reflowTodo -dict keyCode -int 45 modifierFlags -int $CTRL_OPT  # Ctrl+Opt+N
+defaults write com.knollsoft.Rectangle toggleTodo -dict keyCode -int 11 modifierFlags -int $CTRL_OPT  # Ctrl+Opt+B
+
+if [[ $rectangle_was_running == true ]]; then
+  open -a Rectangle
+fi
+
+### Ghostty ##################################################################
+echo "Linking Ghostty config..."
+readonly ghostty_config=~/.config/ghostty/config
+readonly ghostty_appsupport_config="$HOME/Library/Application Support/com.mitchellh.ghostty/config"
+mkdir -p "$bkp_dir" ~/.config/ghostty
+
+# Back up an existing config, unless it's already our link
+if [[ -e $ghostty_config && ! -L $ghostty_config ]]; then
+  mv "$ghostty_config" "$bkp_dir/ghostty-config"
+fi
+ln -sfn "$dir/ghostty/config" "$ghostty_config"
+
+# Ghostty also reads this one; move it aside so there's a single config
+if [[ -e $ghostty_appsupport_config ]]; then
+  mv "$ghostty_appsupport_config" "$bkp_dir/ghostty-config-appsupport"
+fi
+
+echo "App settings done. In a running Ghostty, press Cmd+Shift+, to reload its config."

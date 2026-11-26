@@ -8,6 +8,13 @@ cd ~/dotfiles
 ./bootstrap
 ```
 
+This also applies:
+* `./macos-settings`: key repeat, Caps Lock → Control for the keyboards
+  connected at the time, system shortcuts. Re-run it after connecting a new keyboard.
+* `./app-settings`: Rectangle settings, Ghostty config (linked from `ghostty/config`).
+
+Then it offers to log out, which key repeat needs.
+
 Cool, the basic is configured. Now install the apps:
 
 ```

@@ -64,3 +64,21 @@ function zsh_as_default() {
   fi
 }
 zsh_as_default
+
+# macOS settings (key repeat, Caps Lock -> Control, shortcuts)
+"$dir/macos-settings"
+
+# App settings (Rectangle, Ghostty)
+"$dir/app-settings"
+
+function offer_logout() {
+  [[ -t 0 ]] || return 0  # only ask when someone is at the terminal
+  local answer
+  read -r -p "Some settings need a logout to take effect. Log out now? [y/N] " answer || true
+  if [[ "$answer" =~ ^[Yy]$ ]]; then
+    osascript -e 'tell application "loginwindow" to «event aevtrlgo»'
+  else
+    echo "Remember to log out and back in later."
+  fi
+}
+offer_logout

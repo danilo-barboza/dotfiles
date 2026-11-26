@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+#
+# macOS system settings: key repeat, Caps Lock -> Control, system shortcuts.
+# App settings live in ./app-settings.
+# Safe to run repeatedly. Key repeat needs a logout to take effect.
+
+set -o errexit
+set -o nounset
+
+### Key repeat ###############################################################
+echo "Setting key repeat..."
+defaults write -g KeyRepeat -int 2          # fastest
+defaults write -g InitialKeyRepeat -int 25  # delay until repeat, one step from shortest
+
+### Caps Lock -> Control (keyboards connected right now) #####################
+# HID usages: Caps Lock = 0x700000039, Control = 0x7000000E4 (as System Settings writes it)
+readonly CAPS_LOCK=30064771129
+readonly CONTROL=30064771300
+
+# Prints "vendorID productID alt_handler_id product" for each connected keyboard
+# (alt_handler_id is "-" when the keyboard doesn't have one)
+function connected_keyboards() {
+  ioreg -r -c IOHIDEventService -d1 -w0 -l | awk '
+    function flush() { if (page == 1 && usage == 6) print vid, pid, (alt == "" ? "-" : alt), prod }
+    /^\+-o/                { flush(); vid = pid = alt = page = usage = prod = ""; next }
+    /"VendorID" = /        { vid = $NF }
+    /"ProductID" = /       { pid = $NF }
+    /"alt_handler_id" = /  { alt = $NF }
+    /"PrimaryUsagePage" = /{ page = $NF }
+    /"PrimaryUsage" = /    { usage = $NF }
+    /"Product" = /         { sub(/.*"Product" = /, ""); prod = $0 }
+    END                    { flush() }'
+}
+
+function save_mapping() {
+  defaults -currentHost write -g "com.apple.keyboard.modifiermapping.$1" -array \
+    "<dict>
+       <key>HIDKeyboardModifierMappingSrc</key><integer>$CAPS_LOCK</integer>
+       <key>HIDKeyboardModifierMappingDst</key><integer>$CONTROL</integer>
+     </dict>"
+}
+
+echo "Mapping Caps Lock to Control..."
+while read -r vid pid alt product; do
+  [[ -z "$vid" ]] && continue
+  echo "  $product"
+  # Saved setting: survives reboots, read at login. macOS names it either way
+  # depending on the keyboard, so write both.
+  save_mapping "$vid-$pid-0"
+  [[ "$alt" != "-" ]] && save_mapping "alt_handler_id-$alt"
+  # Apply now, without waiting for a logout (lost on reboot; the saved setting takes over)
+  hidutil property \
+    --matching "{\"VendorID\":$vid,\"ProductID\":$pid,\"PrimaryUsagePage\":1,\"PrimaryUsage\":6}" \
+    --set "{\"UserKeyMapping\":[{\"HIDKeyboardModifierMappingSrc\":$CAPS_LOCK,\"HIDKeyboardModifierMappingDst\":$CONTROL}]}" \
+    >/dev/null || echo "  warning: could not apply now; it will apply after logout"
+done <<< "$(connected_keyboards)"
+
+### System shortcuts #########################################################
+# Parameters: ASCII code of the key (65535 = none), key code, modifier flags
+# Modifiers: Shift 131072, Control 262144, Option 524288, Command 1048576 (add them up)
+function set_hotkey() {
+  local id=$1 enabled=$2 ascii=$3 keycode=$4 modifiers=$5
+  defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add "$id" \
+    "<dict>
+       <key>enabled</key><$enabled/>
+       <key>value</key><dict>
+         <key>parameters</key><array>
+           <integer>$ascii</integer><integer>$keycode</integer><integer>$modifiers</integer>
+         </array>
+         <key>type</key><string>standard</string>
+       </dict>
+     </dict>"
+}
+
+echo "Setting system shortcuts..."
+set_hotkey 163 true  100 2  1703936  # Notification Center: Shift+Option+Command+D
+set_hotkey 64  true  32  49 1572864  # Spotlight: Option+Command+Space (frees Command+Space for Raycast)
+set_hotkey 65  false 32  49 1572864  # Finder search window: off (default would clash with Spotlight)
+
+echo "macOS settings done. Key repeat applies after you log out and back in."
